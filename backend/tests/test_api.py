@@ -263,20 +263,40 @@ def test_budget_window_defaults_to_calendar_month(client):
     assert body["month"] == date.today().strftime("%Y-%m")
 
 
-def test_budget_trailing_window_spans_more_than_one_month(client):
+def test_budget_trailing_window_spans_more_than_one_month(client, monkeypatch):
     """30d covers roughly a full monthly expense cycle; the month view does not.
 
     Early in a month the calendar view holds only a salary and rent payment,
     which produced a single-bar breakdown and a savings rate the user had not
     actually achieved yet.
     """
-    month = client.get("/analyze-budget", params={"user_id": USER}).json()
+
+    class EarlyInMonth(date):
+        """Pin today, because the two views match late in a month."""
+
+        @classmethod
+        def today(cls):
+            return cls(2026, 3, 2)
+
+    monkeypatch.setattr("app.routers.budget.date", EarlyInMonth)
+    monkeypatch.setattr("app.db.date", EarlyInMonth)
+    user = "early-in-month"
+    for day, amount, tx_type, category in [
+        (date(2026, 2, 10), 2500.0, "debit", "groceries"),
+        (date(2026, 3, 1), 10000.0, "credit", "other"),
+        (date(2026, 3, 1), 4000.0, "debit", "rent"),
+    ]:
+        res = _tx(client, user=user, day=day.isoformat(), amount=amount, tx_type=tx_type, category=category)
+        assert res.status_code < 300, res.text
+
+    month = client.get("/analyze-budget", params={"user_id": user}).json()
     trailing = client.get(
-        "/analyze-budget", params={"user_id": USER, "window": "30d"}
+        "/analyze-budget", params={"user_id": user, "window": "30d"}
     ).json()
 
     assert trailing["month"] == "last 30 days"
-    assert trailing["total_expenses"] > month["total_expenses"]
+    assert month["total_expenses"] == 4000.0
+    assert trailing["total_expenses"] == 6500.0
     # A month-to-date figure taken on the 1st or 2nd wildly overstates savings.
     assert trailing["savings_rate"] < month["savings_rate"]
 
