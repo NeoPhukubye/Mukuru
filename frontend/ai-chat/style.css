@@ -200,7 +200,7 @@ body {
 
     background-color: #FF6B00;
 
-    color: #ffffff;
+    color: #1a1a1a;
 
     border-bottom-right-radius: 4px;
 
@@ -250,7 +250,7 @@ body {
 
     border-color: #FF6B00;
 
-    color: #ffffff;
+    color: #1a1a1a;
 }
 
 
@@ -309,7 +309,7 @@ body {
 .chat-input button {
     background-color: #FF6B00;
 
-    color: #ffffff;
+    color: #1a1a1a;
 
     border: none;
 
